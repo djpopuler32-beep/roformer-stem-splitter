@@ -58,8 +58,8 @@ class App(BaseTk):
         tk.Label(self, text="Pisahkan lagu jadi stem (vokal / drum / bass / dll) — drag & drop saja.",
                  wraplength=580, justify="center").pack(**pad)
 
-        drop = tk.Label(self, text="⬇  Drag & drop file MP3 / WAV / FLAC ke sini\natau klik tombol Pilih Lagu",
-                        relief="dashed", borderwidth=2, height=4, wraplength=560)
+        drop = tk.Label(self, text="Drag & drop file MP3 / WAV / FLAC ke sini\natau klik tombol Pilih Lagu",
+                        relief="groove", borderwidth=2, height=4, wraplength=560)
         drop.pack(fill="x", **pad)
         if HAS_DND:
             drop.drop_target_register(DND_FILES)
