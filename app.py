@@ -121,11 +121,45 @@ class App(BaseTk):
             return
         threading.Thread(target=self._run, daemon=True).start()
 
+    def _rename_outputs(self, out, src, before):
+        """Rename hasil stem supaya nama lagu ada di belakang, contoh:
+        vocals_Call-of-Silence.wav, drums_Call-of-Silence.wav.
+        audio-separator memberi nama macam 'lagu (Vocals).wav' atau
+        'lagu_vocals.wav', jadi ambil nama stem-nya lalu susun ulang."""
+        import re
+        song = os.path.splitext(os.path.basename(src))[0]
+        song_clean = re.sub(r"[^A-Za-z0-9._-]+", "_", song).strip("_") or "lagu"
+        renamed = []
+        for name in sorted(os.listdir(out)):
+            if not name.lower().endswith(".wav"):
+                continue
+            path = os.path.join(out, name)
+            if path in before:
+                continue
+            stem = os.path.splitext(name)[0]
+            # buang nama lagu dari nama file hasil
+            stem = stem.replace(song, "").replace(song_clean, "")
+            stem = re.sub(r"[()\[\]{}]", " ", stem)
+            stem = re.sub(r"^[\s_\-.]+|[\s_\-.]+$", "", stem)
+            stem = re.sub(r"[^A-Za-z0-9]+", "_", stem).strip("_").lower() or "stem"
+            new_name = f"{stem}_{song_clean}.wav"
+            new_path = os.path.join(out, new_name)
+            if new_path != path:
+                if os.path.exists(new_path):
+                    os.remove(new_path)
+                os.rename(path, new_path)
+                renamed.append(new_name)
+                self._log(f"Rename: {name} -> {new_name}")
+            else:
+                renamed.append(new_name)
+        return renamed
+
     def _run(self):
         src = self.input_file.get()
         mode = MODES[self.mode_var.get()]
         out = self.output_dir.get()
         os.makedirs(out, exist_ok=True)
+        before = {os.path.join(out, f) for f in os.listdir(out)}
         self.status_var.set("Memproses… (model diunduh otomatis saat pertama dipakai, mohon tunggu)")
         self._log(f"Input : {src}")
         self._log(f"Model : {mode['model']}")
@@ -138,8 +172,10 @@ class App(BaseTk):
                 self._log(line.rstrip())
             proc.wait()
             if proc.returncode == 0:
-                self.status_var.set(f"Selesai! Hasil ada di: {out}")
-                messagebox.showinfo("Selesai", f"Stem tersimpan di:\n{out}")
+                renamed = self._rename_outputs(out, src, before)
+                self.status_var.set(f"Selesai! {len(renamed)} stem tersimpan di: {out}")
+                detail = "\n".join(renamed) if renamed else "Tidak ada file WAV baru ditemukan."
+                messagebox.showinfo("Selesai", f"Stem tersimpan di:\n{out}\n\n{detail}")
             else:
                 self.status_var.set("Gagal. Lihat log di bawah.")
                 messagebox.showerror("Gagal", "Proses gagal. Periksa log dan koneksi internet.")
