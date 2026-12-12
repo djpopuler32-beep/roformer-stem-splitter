@@ -1,0 +1,152 @@
+"""RoFormer Stem Splitter - Windows drag & drop app (Tkinter + audio-separator).
+Modes:
+  vocals : BS-RoFormer (model_bs_roformer_ep_368_sdr_12.9628.ckpt) -> vocals + instrumental
+  six    : Demucs htdemucs_6s -> vocals, drums, bass, other, guitar, piano
+  drums  : MDX23C DrumSep -> kick, snare, toms, hi-hat, cymbals (from drum stem / full mix)
+Run: python app.py  (install deps first via install.bat)
+"""
+import os
+import queue
+import subprocess
+import sys
+import threading
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+try:
+    from tkinterdnd2 import DND_FILES, TkinterDnD
+    BaseTk = TkinterDnD.Tk
+    HAS_DND = True
+except Exception:
+    BaseTk = tk.Tk
+    HAS_DND = False
+
+MODES = {
+    "Vokal + Instrumen (BS-RoFormer, paling bersih)": {
+        "model": "model_bs_roformer_ep_368_sdr_12.9628.ckpt",
+        "desc": "Vokal dipisah paling bersih, sisanya jadi 1 file instrumental.",
+    },
+    "6 Stem (Demucs: vokal, drum, bass, other, gitar, piano)": {
+        "model": "htdemucs_6s",
+        "desc": "6 stem standar, cocok untuk remix / belajar aransemen.",
+    },
+    "Drum pecah (MDX23C DrumSep: kick, snare, hi-hat, dll)": {
+        "model": "MDX23C_DrumSep",
+        "desc": "Pecah drum jadi kick, snare, toms, hi-hat, cymbals.",
+    },
+}
+
+AUDIO_EXTS = (".mp3", ".wav", ".flac", ".m4a", ".ogg", ".aac")
+
+
+class App(BaseTk):
+    def __init__(self):
+        super().__init__()
+        self.title("RoFormer Stem Splitter")
+        self.geometry("620x520")
+        self.input_file = tk.StringVar()
+        self.output_dir = tk.StringVar(value=os.path.join(os.path.expanduser("~"), "Music", "Stems"))
+        self.mode_var = tk.StringVar(value=list(MODES)[0])
+        self.status_var = tk.StringVar(value="Siap. Pilih lagu atau drag & drop file audio ke sini.")
+        self.log_q = queue.Queue()
+        self._build()
+        self.after(200, self._drain_log)
+
+    def _build(self):
+        pad = {"padx": 10, "pady": 6}
+        tk.Label(self, text="RoFormer Stem Splitter", font=("Segoe UI", 16, "bold")).pack(**pad)
+        tk.Label(self, text="Pisahkan lagu jadi stem (vokal / drum / bass / dll) — drag & drop saja.",
+                 wraplength=580, justify="center").pack(**pad)
+
+        drop = tk.Label(self, text="⬇  Drag & drop file MP3 / WAV / FLAC ke sini\natau klik tombol Pilih Lagu",
+                        relief="dashed", borderwidth=2, height=4, wraplength=560)
+        drop.pack(fill="x", **pad)
+        if HAS_DND:
+            drop.drop_target_register(DND_FILES)
+            drop.dnd_bind("<<Drop>>", self._on_drop)
+        else:
+            drop.config(text="Klik tombol Pilih Lagu di bawah\n(tkinterdnd2 belum terpasang, drag & drop tidak aktif)")
+
+        tk.Button(self, text="Pilih Lagu…", command=self._pick_file).pack(**pad)
+        tk.Label(self, textvariable=self.input_file, wraplength=580, fg="#555").pack(**pad)
+
+        tk.Label(self, text="Mode pemisahan:").pack(anchor="w", padx=10)
+        ttk.Combobox(self, textvariable=self.mode_var, values=list(MODES), width=70,
+                     state="readonly").pack(**pad)
+        tk.Label(self, text="Folder hasil:").pack(anchor="w", padx=10)
+        row = tk.Frame(self)
+        row.pack(fill="x", **pad)
+        tk.Entry(row, textvariable=self.output_dir, width=55).pack(side="left", padx=(0, 6))
+        tk.Button(row, text="Pilih…", command=self._pick_out).pack(side="left")
+
+        tk.Button(self, text="▶  PISAHKAN", font=("Segoe UI", 12, "bold"),
+                  bg="#1f7a3a", fg="white", height=2, command=self._start).pack(fill="x", **pad)
+        tk.Label(self, textvariable=self.status_var, wraplength=580, justify="left").pack(**pad)
+        self.log = tk.Text(self, height=8, state="disabled")
+        self.log.pack(fill="both", expand=True, **pad)
+
+    def _log(self, msg):
+        self.log_q.put(msg)
+
+    def _drain_log(self):
+        while not self.log_q.empty():
+            msg = self.log_q.get()
+            self.log.config(state="normal")
+            self.log.insert("end", msg + "\n")
+            self.log.see("end")
+            self.log.config(state="disabled")
+        self.after(200, self._drain_log)
+
+    def _on_drop(self, event):
+        path = event.data.strip("{}").split("} {")[0]
+        if os.path.isfile(path) and path.lower().endswith(AUDIO_EXTS):
+            self.input_file.set(path)
+            self.status_var.set(f"File dipilih: {os.path.basename(path)}")
+        else:
+            messagebox.showwarning("Bukan file audio", "Pilih file MP3 / WAV / FLAC / M4A.")
+
+    def _pick_file(self):
+        p = filedialog.askopenfilename(filetypes=[("Audio", "*.mp3 *.wav *.flac *.m4a *.ogg *.aac")])
+        if p:
+            self.input_file.set(p)
+
+    def _pick_out(self):
+        d = filedialog.askdirectory(initialdir=self.output_dir.get())
+        if d:
+            self.output_dir.set(d)
+
+    def _start(self):
+        if not self.input_file.get():
+            messagebox.showwarning("Belum ada lagu", "Pilih lagu dulu.")
+            return
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        src = self.input_file.get()
+        mode = MODES[self.mode_var.get()]
+        out = self.output_dir.get()
+        os.makedirs(out, exist_ok=True)
+        self.status_var.set("Memproses… (model diunduh otomatis saat pertama dipakai, mohon tunggu)")
+        self._log(f"Input : {src}")
+        self._log(f"Model : {mode['model']}")
+        cmd = [sys.executable, "-m", "audio_separator", "--model_filename", mode["model"],
+               "--output_dir", out, src]
+        try:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, encoding="utf-8", errors="replace")
+            for line in proc.stdout:
+                self._log(line.rstrip())
+            proc.wait()
+            if proc.returncode == 0:
+                self.status_var.set(f"Selesai! Hasil ada di: {out}")
+                messagebox.showinfo("Selesai", f"Stem tersimpan di:\n{out}")
+            else:
+                self.status_var.set("Gagal. Lihat log di bawah.")
+                messagebox.showerror("Gagal", "Proses gagal. Periksa log dan koneksi internet.")
+        except FileNotFoundError:
+            self.status_var.set("audio-separator belum terpasang. Jalankan install.bat dulu.")
+            messagebox.showerror("Belum terpasang", "Jalankan install.bat dulu, lalu coba lagi.")
+
+
+if __name__ == "__main__":
+    App().mainloop()
