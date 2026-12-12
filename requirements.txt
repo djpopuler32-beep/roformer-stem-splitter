@@ -1,0 +1,2 @@
+audio-separator[cpu]>=0.44
+tkinterdnd2>=0.4

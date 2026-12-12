@@ -1,0 +1,23 @@
+CARA BUILD .EXE LEWAT GITHUB (gratis)
+=====================================
+1. Buat akun GitHub di github.com (kalau belum ada).
+2. Buat repository baru, misal "roformer-stem-splitter", Public atau Private.
+3. Upload SEMUA isi folder ini ke repository (termasuk folder .github).
+   Cara mudah: di halaman repo klik "Add file" > "Upload files", lalu
+   drag semua file/folder. Folder .github mungkin tersembunyi di
+   Windows Explorer - aktifkan "Hidden items" di tab View dulu.
+4. Buka tab "Actions" di repo, klik workflow "Build Windows EXE",
+   lalu klik "Run workflow" > "Run workflow".
+5. Tunggu build selesai (biasanya 20-60 menit, PyTorch besar).
+6. Klik run yang selesai, unduh artifact "RoFormer-Stem-Splitter-Windows".
+7. Ekstrak dan jalankan RoFormer-Stem-Splitter.exe.
+   - Saat pertama dipakai, model AI (BS-RoFormer ~600 MB, Demucs, dll)
+     diunduh otomatis dari internet, jadi butuh koneksi dan ruang disk.
+   - Windows mungkin menampilkan SmartScreen "Unknown publisher":
+     klik "More info" > "Run anyway".
+
+CATATAN:
+- Build pertama bisa gagal karena ukuran/timeout; kalau gagal, buka
+  log Actions dan kirim pesan errornya ke Muse.
+- EXE hasil build tetap butuh internet saat pertama kali untuk unduh model.
+- Jangan upload lagu berhak cipta hasil stem ke publik.
