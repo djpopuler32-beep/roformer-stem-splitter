@@ -163,25 +163,30 @@ class App(BaseTk):
         self.status_var.set("Memproses… (model diunduh otomatis saat pertama dipakai, mohon tunggu)")
         self._log(f"Input : {src}")
         self._log(f"Model : {mode['model']}")
-        cmd = [sys.executable, "-m", "audio_separator", "--model_filename", mode["model"],
-               "--output_dir", out, src]
         try:
-            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                    text=True, encoding="utf-8", errors="replace")
-            for line in proc.stdout:
-                self._log(line.rstrip())
-            proc.wait()
-            if proc.returncode == 0:
-                renamed = self._rename_outputs(out, src, before)
-                self.status_var.set(f"Selesai! {len(renamed)} stem tersimpan di: {out}")
-                detail = "\n".join(renamed) if renamed else "Tidak ada file WAV baru ditemukan."
-                messagebox.showinfo("Selesai", f"Stem tersimpan di:\n{out}\n\n{detail}")
-            else:
-                self.status_var.set("Gagal. Lihat log di bawah.")
-                messagebox.showerror("Gagal", "Proses gagal. Periksa log dan koneksi internet.")
-        except FileNotFoundError:
+            # Cara 1 (utama): pakai library audio-separator langsung di dalam
+            # aplikasi. Cara lama (subprocess python -m audio_separator) TIDAK
+            # jalan di versi .exe, karena sys.executable di .exe adalah file
+            # .exe itu sendiri, bukan python.exe — inilah penyebab hasil
+            # ekstrak tidak muncul.
+            from audio_separator.separator import Separator
+            model_dir = os.path.join(os.path.expanduser("~"), "models", "audio-separator-models")
+            sep = Separator(output_dir=out, output_format="WAV", model_file_dir=model_dir)
+            self._log("Memuat model… (unduh otomatis bila belum ada)")
+            sep.load_model(model_filename=mode["model"])
+            outputs = sep.separate(src)
+            self._log(f"Hasil mentah: {outputs}")
+            renamed = self._rename_outputs(out, src, before)
+            self.status_var.set(f"Selesai! {len(renamed)} stem tersimpan di: {out}")
+            detail = "\n".join(renamed) if renamed else "Tidak ada file WAV baru ditemukan."
+            messagebox.showinfo("Selesai", f"Stem tersimpan di:\n{out}\n\n{detail}")
+        except ImportError:
             self.status_var.set("audio-separator belum terpasang. Jalankan install.bat dulu.")
             messagebox.showerror("Belum terpasang", "Jalankan install.bat dulu, lalu coba lagi.")
+        except Exception as e:
+            self.status_var.set(f"Gagal: {e}")
+            self._log(f"ERROR: {type(e).__name__}: {e}")
+            messagebox.showerror("Gagal", f"Proses gagal:\n{e}\n\nLihat log di aplikasi.")
 
 
 if __name__ == "__main__":
