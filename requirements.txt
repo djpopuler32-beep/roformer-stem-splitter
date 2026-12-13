@@ -8,3 +8,5 @@ tkinterdnd2>=0.4
 # "No module named 'audioread'".
 audioread>=3.0
 librosa<1.0
+# ffmpeg bawaan (untuk MP3 di laptop yang belum memasang ffmpeg)
+imageio-ffmpeg>=0.5
