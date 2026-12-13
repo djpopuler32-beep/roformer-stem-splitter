@@ -26,15 +26,25 @@ jobs:
         run: |
           pyinstaller --noconfirm --clean --onefile --windowed --name "RoFormer-Stem-Splitter" `
             --collect-all audio_separator `
+            --collect-data audio_separator `
             --collect-all torch `
             --collect-all onnxruntime `
             --collect-all tkinterdnd2 `
             --hidden-import audio_separator `
+            --hidden-import audio_separator.separator `
             --hidden-import audioread `
             --hidden-import soundfile `
             --hidden-import librosa `
             --collect-all audioread `
             --collect-all librosa `
+            --collect-all numba `
+            --collect-all scipy `
+            --collect-all imageio_ffmpeg `
+            --hidden-import imageio_ffmpeg `
+            --hidden-import numba `
+            --hidden-import scipy `
+            --hidden-import pydub `
+            --hidden-import tqdm `
             app.py
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
