@@ -30,6 +30,11 @@ jobs:
             --collect-all onnxruntime `
             --collect-all tkinterdnd2 `
             --hidden-import audio_separator `
+            --hidden-import audioread `
+            --hidden-import soundfile `
+            --hidden-import librosa `
+            --collect-all audioread `
+            --collect-all librosa `
             app.py
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
