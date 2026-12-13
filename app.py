@@ -180,9 +180,13 @@ class App(BaseTk):
             self.status_var.set(f"Selesai! {len(renamed)} stem tersimpan di: {out}")
             detail = "\n".join(renamed) if renamed else "Tidak ada file WAV baru ditemukan."
             messagebox.showinfo("Selesai", f"Stem tersimpan di:\n{out}\n\n{detail}")
-        except ImportError:
-            self.status_var.set("audio-separator belum terpasang. Jalankan install.bat dulu.")
-            messagebox.showerror("Belum terpasang", "Jalankan install.bat dulu, lalu coba lagi.")
+        except ImportError as e:
+            self._log(f"IMPORT ERROR: {type(e).__name__}: {e}")
+            self.status_var.set(f"audio-separator tidak bisa dimuat: {e}")
+            messagebox.showerror("Belum terpasang",
+                                 f"audio-separator tidak bisa dimuat:\n{e}\n\n"
+                                 "Kalau ini versi .exe, coba build terbaru. "
+                                 "Kalau ini versi Python, jalankan install.bat dulu.")
         except Exception as e:
             self.status_var.set(f"Gagal: {e}")
             self._log(f"ERROR: {type(e).__name__}: {e}")
