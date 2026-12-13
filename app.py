@@ -169,6 +169,13 @@ class App(BaseTk):
             # jalan di versi .exe, karena sys.executable di .exe adalah file
             # .exe itu sendiri, bukan python.exe — inilah penyebab hasil
             # ekstrak tidak muncul.
+            # Import eksplisit supaya PyInstaller ikut membungkus modul-modul
+            # yang dipakai audio-separator secara dinamis (sebelumnya gagal
+            # dengan "No module named 'audioread'").
+            import audioread  # noqa: F401
+            import soundfile  # noqa: F401
+            import librosa  # noqa: F401
+            import onnxruntime  # noqa: F401
             from audio_separator.separator import Separator
             model_dir = os.path.join(os.path.expanduser("~"), "models", "audio-separator-models")
             sep = Separator(output_dir=out, output_format="WAV", model_file_dir=model_dir)
