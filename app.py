@@ -13,6 +13,24 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+# Di .exe PyInstaller mode --windowed, sys.stdout / sys.stderr adalah None
+# (tidak ada console). Library seperti tqdm / audio-separator mencoba
+# menulis ke sana saat memuat model, sehingga gagal dengan
+# "'NoneType' object has no attribute 'write'". Alihkan ke penampung
+# yang aman bila None.
+class _NullWriter:
+    def write(self, *a, **k):
+        return 0
+    def flush(self, *a, **k):
+        pass
+    def isatty(self):
+        return False
+
+if sys.stdout is None:
+    sys.stdout = _NullWriter()
+if sys.stderr is None:
+    sys.stderr = _NullWriter()
+
 try:
     from tkinterdnd2 import DND_FILES, TkinterDnD
     BaseTk = TkinterDnD.Tk
